@@ -24,8 +24,22 @@ public class TrackTagWriter
         this.audioPlayer = audioPlayer;
     }
 
-    public async Task<bool> EditAsync(IAudioTrack audioTrack, string title, IEnumerable<string> artists)
+    public async Task<bool> EditAsync(
+        IAudioTrack audioTrack,
+        string title,
+        IEnumerable<string> artists,
+        string? musicBrainzRecordingId = null)
     {
+        if(musicBrainzRecordingId != null && musicBrainzRecordingId != "")
+        {
+            if(!Guid.TryParse(musicBrainzRecordingId, out var id) || id == Guid.Empty)
+            {
+                return false;
+            }
+
+            musicBrainzRecordingId = id.ToString();
+        }
+
         var metadata = audioTrack.Metadata;
         title = title.Trim();
         string displayedTitle = Metadata.GetDisplayedTitle(title, audioTrack.AudioPath);
@@ -35,14 +49,16 @@ public class TrackTagWriter
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
 
+        string currentRecordingId = metadata.MusicBrainzRecordingId?.ToString() ?? "";
         var change = new MetadataChange()
         {
             AudioPath = audioTrack.AudioPath,
             Title = displayedTitle != metadata.Title ? title : null,
-            Artists = normalizedArtists.SequenceEqual(metadata.Artists) ? null : normalizedArtists
+            Artists = normalizedArtists.SequenceEqual(metadata.Artists) ? null : normalizedArtists,
+            MusicBrainzRecordingId = musicBrainzRecordingId == currentRecordingId ? null : musicBrainzRecordingId
         };
 
-        if(change.Title == null && change.Artists == null)
+        if(!change.HasChanges)
         {
             return true;
         }
@@ -90,6 +106,11 @@ public class TrackTagWriter
         if(change.Artists != null)
         {
             metadata.Artists = change.Artists;
+        }
+
+        if(change.MusicBrainzRecordingId != null)
+        {
+            metadata.MusicBrainzRecordingId = Guid.TryParse(change.MusicBrainzRecordingId, out var id) ? id : null;
         }
     }
 }

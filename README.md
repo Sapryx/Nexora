@@ -22,7 +22,8 @@ Features:
 - Rotatable 3D cover viewer (why? no reason)
 - Customizable animations: override durations and easings in `animations.json` in the app data directory
   (`%APPDATA%/Nexora` on Windows, `~/.config/Nexora` on Linux)
-- Displays your current listening activity in Discord Rich Presence (no cover art for now)
+- Edits track tags and identifies tracks through AcoustID and MusicBrainz
+- Displays your current listening activity and available cover art in Discord Rich Presence
 
 Target platforms currently are:
 
@@ -177,6 +178,25 @@ App data lives in `%APPDATA%/Nexora` on Windows and `~/.config/Nexora` on Linux:
 - `logs/session-<date>_<time>.log` — one log per launch, the 10 newest are kept
 - `volume.txt` — the last volume level (50 on first launch); delete it to reset
 - `animations.json` — optional animation overrides
+
+#### Track identification
+
+Install [Chromaprint's `fpcalc`](https://acoustid.org/chromaprint) and make it available on `PATH`. On Arch Linux,
+install the `chromaprint` package. Before starting Nexora, set `NEXORA_ACOUSTID_APP_KEY` to your registered
+[AcoustID application key](https://acoustid.org/new-application) (replace the example value `YOUR_ACOUSTID_APP_KEY`).
+Set `NEXORA_ACOUSTID_USER_KEY` to your [AcoustID user key](https://acoustid.org/api-key); AcoustID requires a user
+key for lookups from January 1, 2027.
+
+Right-click a track and choose **Edit Metadata**, then select **Fetch Metadata**. Nexora sends the audio fingerprint
+and duration to AcoustID. A match fills in the title, artists and MusicBrainz Recording ID. Review the results and
+select **Save** to write the tags.
+
+#### Discord Rich Presence
+
+Nexora shows the file's tags when playback starts and clears the activity when playback pauses. For files with a
+MusicBrainz Recording ID, Nexora looks up the recording directly and updates the activity with its title, artists
+and available front cover. It prefers singles, then official non-compilation albums, then other releases with a
+front cover. This lookup does not require AcoustID or `fpcalc`. Embedded images stay local.
 
 ---
 

@@ -24,7 +24,8 @@ public class TagLibMetadataLoader : IMetadataLoader
             Title = Metadata.GetDisplayedTitle(tagFile.Tag.Title, tagFile.Name),
             Artists = SplitArtists(tagFile.Tag.Performers),
             Duration = tagFile.Properties.Duration,
-            Loudness = LoudnessTags.Read(tagFile)
+            Loudness = LoudnessTags.Read(tagFile),
+            MusicBrainzRecordingId = MusicBrainzRecordingIdTag.Read(tagFile)
         };
     }
 

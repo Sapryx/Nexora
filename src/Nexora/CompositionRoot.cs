@@ -10,6 +10,7 @@ using Core.Playback.Loudness;
 using Core.Playlists;
 using Core.Storage;
 using Core.Storage.Tags;
+using Core.Tracks.Identification;
 using DiscordRPC.IO;
 using LibVLCSharp.Shared;
 using Microsoft.Extensions.DependencyInjection;
@@ -130,6 +131,16 @@ public static class CompositionRoot
         >();
         builder.AddSingleton<TrackTagWriter>();
         builder.AddSingleton<ITrackCoverLoader, TagLibTrackCoverLoader>();
+        builder.AddSingleton(_ => new HttpClient());
+        builder.AddSingleton<IAudioFingerprintProvider, FpcalcAudioFingerprintProvider>();
+        builder.AddSingleton<IMusicBrainzTrackLookup>(provider => new MusicBrainzTrackLookup(
+            provider.GetRequiredService<ILogger<MusicBrainzTrackLookup>>(),
+            provider.GetRequiredService<IAudioFingerprintProvider>(),
+            provider.GetRequiredService<HttpClient>(),
+            provider.GetRequiredService<TimeProvider>(),
+            Environment.GetEnvironmentVariable("NEXORA_ACOUSTID_APP_KEY"),
+            Environment.GetEnvironmentVariable("NEXORA_ACOUSTID_USER_KEY")
+        ));
         builder.AddSingleton<INamedPipeClient, ManagedNamedPipeClient>();
         builder.AddSingleton<IDiscordClient, DiscordRpcClientAdapter>();
         builder.AddSingleton<IRichPresenceService, DiscordRichPresenceService>();

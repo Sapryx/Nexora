@@ -24,6 +24,11 @@ public class TagLibMetadataSaver : IMetadataSaver
             {
                 tagFile.Tag.Performers = change.Artists.ToArray();
             }
+
+            if(change.MusicBrainzRecordingId != null)
+            {
+                MusicBrainzRecordingIdTag.Write(tagFile, change.MusicBrainzRecordingId);
+            }
         });
     }
 

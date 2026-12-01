@@ -2,6 +2,7 @@ using Core.Library;
 using Core.Playlists;
 using Core.Storage.Tags;
 using Core.Tracks;
+using Core.Tracks.Identification;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using Nexora.Media;
@@ -39,7 +40,8 @@ public class QueueVmTests
                 tagWriter,
                 AudioPlayerMock.Create().Object,
                 Mock.Of<ICoverCache>(),
-                uiDispatcherMock.Object
+                uiDispatcherMock.Object,
+                Mock.Of<IMusicBrainzTrackLookup>()
             ),
             Mock.Of<ICoverCache>(),
             TestCoverLoadQueue.Create(),

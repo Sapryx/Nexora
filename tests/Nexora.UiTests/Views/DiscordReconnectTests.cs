@@ -17,6 +17,7 @@ namespace Nexora.UiTests.Views;
 
 [Trait("Category", "Slow")]
 [Trait("Covers", "src/Core/Integrations")]
+[Trait("Covers", "src/Core/Playback/AudioPlayer.cs")]
 [Trait("Covers", "tests/Tests.Shared/Integrations")]
 public class DiscordReconnectTests
 {
@@ -38,6 +39,9 @@ public class DiscordReconnectTests
 
         discord.Start();
         AssertShownAfterConnect(discord, "Psycho", "Muse");
+        long start = app.TimeProvider.GetUtcNow().ToUnixTimeMilliseconds();
+        Assert.Equal(start, discord.Activity?.StartUnixMilliseconds);
+        Assert.Equal(start + 100000, discord.Activity?.EndUnixMilliseconds);
 
         int refusedConnections = discord.RefusedConnections;
         discord.Quit();
@@ -49,10 +53,21 @@ public class DiscordReconnectTests
         discord.Reload();
         AssertShownAfterConnect(discord, "Psycho", "Muse");
 
+        audioPlayer.PlaybackPosition = 0.5f;
+        discord.WaitUntil(() => discord.Activity?.StartUnixMilliseconds == start - 50000);
+        Assert.Equal(start + 50000, discord.Activity?.EndUnixMilliseconds);
+
         app.Click(app.FindButton("pause", app.Find<PlaybackControl>()));
         Assert.False(app.Services.GetRequiredService<PlaybackVm>().IsPlaying);
+        discord.WaitUntil(() => discord.Activity == null);
+
         discord.Reload();
-        AssertShownAfterConnect(discord, "Psycho", "Muse");
+        discord.WaitUntil(() => discord.ReceivedActivity && discord.Activity == null);
+
+        app.TimeProvider.Advance(TimeSpan.FromSeconds(10));
+        app.Click(app.FindButton("play", app.Find<PlaybackControl>()));
+        discord.WaitUntil(() => discord.Activity?.StartUnixMilliseconds == start - 40000);
+        Assert.Equal(start + 60000, discord.Activity?.EndUnixMilliseconds);
 
         QueueTileOf(app).RemoveFromQueueCommand.Execute(null);
         Dispatcher.UIThread.RunJobs();
