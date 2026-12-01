@@ -9,4 +9,7 @@ public class MetadataChange
 
     /// <summary>The new artists, or <c>null</c> to keep the current ones.</summary>
     public IReadOnlyList<string>? Artists { get; init; }
+
+    public string? MusicBrainzRecordingId { get; init; }
+    public bool HasChanges => Title != null || Artists != null || MusicBrainzRecordingId != null;
 }

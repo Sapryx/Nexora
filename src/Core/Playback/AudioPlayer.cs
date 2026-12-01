@@ -37,15 +37,17 @@ public class AudioPlayer : IAudioPlayer
                 return PositionOf(open);
             }
 
-            return isPositionReset ? 0 : mediaEngine.Position;
+            return openingPosition ?? mediaEngine.Position;
         }
         set
         {
             float? seekPosition = null;
+            PlaybackState state;
 
             lock(fileLock)
             {
-                isPositionReset = false;
+                state = State;
+                openingPosition = null;
 
                 if(isAtEnd || pendingOpen != null)
                 {
@@ -57,6 +59,8 @@ public class AudioPlayer : IAudioPlayer
                     mediaEngine.Position = value;
                 }
             }
+
+            PlaybackPositionSet?.Invoke(state, seekPosition ?? value);
 
             if(seekPosition != null)
             {
@@ -81,10 +85,11 @@ public class AudioPlayer : IAudioPlayer
     private PendingOpen? pendingOpen;
     private bool isAtEnd;
     private float? endSeekPosition;
-    private bool isPositionReset;
+    private float? openingPosition;
 
     public event Action<PlaybackState>? StateChanged;
     public event Action<float>? PlaybackPositionChanged;
+    public event Action<PlaybackState, float>? PlaybackPositionSet;
     public event Action<float>? VolumeChanged;
     public event Action<bool>? MuteChanged;
 
@@ -112,7 +117,7 @@ public class AudioPlayer : IAudioPlayer
         {
             state = PlaybackState.Playing(playlistItem);
             State = state;
-            isPositionReset = true;
+            openingPosition = 0;
             OpenWhenReleased(playlistItem, 0);
         }
 
@@ -158,6 +163,7 @@ public class AudioPlayer : IAudioPlayer
 
             if(isAtEnd)
             {
+                openingPosition = endSeekPosition < 1 ? endSeekPosition : 0;
                 OpenWhenReleased(track, EndSeekTimeMs(track));
             }
             else if(pendingOpen == null)
@@ -176,6 +182,7 @@ public class AudioPlayer : IAudioPlayer
         {
             State = PlaybackState.Stopped;
             pendingOpen = null;
+            openingPosition = null;
             ClearEnd();
             mediaEngine.Stop();
         }
@@ -268,7 +275,7 @@ public class AudioPlayer : IAudioPlayer
 
     private void OnPositionChanged(float position)
     {
-        isPositionReset = false;
+        openingPosition = null;
         PlaybackPositionChanged?.Invoke(position);
     }
 

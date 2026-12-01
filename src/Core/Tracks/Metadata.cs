@@ -6,6 +6,7 @@ public class Metadata
     public IReadOnlyList<string> Artists { get; set; } = [];
     public TimeSpan Duration { get; set; }
     public TrackLoudness? Loudness { get; set; }
+    public Guid? MusicBrainzRecordingId { get; set; }
     public string JoinedArtists => string.Join(", ", Artists);
 
     public static string GetDisplayedTitle(string? title, string audioPath)

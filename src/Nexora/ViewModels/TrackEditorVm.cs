@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.Input;
 using Core.Library;
 using Core.Playback;
 using Core.Tracks;
+using Core.Tracks.Identification;
 using Nexora.Media;
 using Nexora.Threading;
 
@@ -22,6 +23,15 @@ public partial class TrackEditorVm : ViewModelBase
     public partial string EditedTitle { get; set; } = "";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasInvalidRecordingId))]
+    [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
+    public partial string EditedRecordingId { get; set; } = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasFetchStatus))]
+    public partial string FetchStatus { get; private set; } = "";
+
+    [ObservableProperty]
     public partial string ArtistQuery { get; set; } = "";
 
     [ObservableProperty]
@@ -37,27 +47,41 @@ public partial class TrackEditorVm : ViewModelBase
     public partial bool AreArtistsChanged { get; private set; }
 
     [ObservableProperty]
+    public partial bool IsRecordingIdChanged { get; private set; }
+
+    [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
+    [NotifyCanExecuteChangedFor(nameof(FetchMetadataCommand))]
     public partial bool IsEditable { get; private set; } = true;
 
+    public bool HasInvalidRecordingId => !string.IsNullOrWhiteSpace(EditedRecordingId) && EditedRecordingGuid == null;
+    public bool HasFetchStatus => FetchStatus != "";
     public ObservableCollection<string> EditedArtists { get; } = [];
     public ObservableCollection<ArtistSuggestion> Suggestions { get; } = [];
     public LargeCoverVm LargeCover { get; }
+
+    private Guid? EditedRecordingGuid =>
+        Guid.TryParse(EditedRecordingId, out var id) && id != Guid.Empty ? id : null;
+
     private const int MaxSuggestions = 8;
     private readonly MusicLibrary musicLibrary;
     private readonly TrackTagWriter tagWriter;
     private readonly IAudioPlayer audioPlayer;
+    private readonly IMusicBrainzTrackLookup trackLookup;
+    private bool isBusy;
 
     public TrackEditorVm(
         MusicLibrary musicLibrary,
         TrackTagWriter tagWriter,
         IAudioPlayer audioPlayer,
         ICoverCache coverCache,
-        IUiDispatcher uiDispatcher)
+        IUiDispatcher uiDispatcher,
+        IMusicBrainzTrackLookup trackLookup)
     {
         this.musicLibrary = musicLibrary;
         this.tagWriter = tagWriter;
         this.audioPlayer = audioPlayer;
+        this.trackLookup = trackLookup;
         LargeCover = new LargeCoverVm(coverCache.LoadLargeAsync, uiDispatcher);
 
         EditedArtists.CollectionChanged += (_, _) => UpdateChanges();
@@ -66,35 +90,86 @@ public partial class TrackEditorVm : ViewModelBase
 
     public void Open(IAudioTrack track, Bitmap? preview)
     {
+        FetchMetadataCommand.Cancel();
+        FetchStatus = "";
         EditedTitle = track.Metadata.Title;
-        EditedArtists.Clear();
-
-        foreach(string artist in track.Metadata.Artists)
-        {
-            EditedArtists.Add(artist);
-        }
-
+        EditedRecordingId = track.Metadata.MusicBrainzRecordingId?.ToString() ?? "";
+        SetArtists(track.Metadata.Artists);
         ArtistQuery = "";
         Track = track;
         IsOpen = true;
         LargeCover.Load(track.AudioPath, preview);
     }
 
-    [RelayCommand(CanExecute = nameof(IsEditable))]
+    [RelayCommand(CanExecute = nameof(CanSave))]
     public async Task Save()
     {
         var track = Track;
 
-        if(track == null)
+        if(track == null || !CanSave())
         {
             return;
         }
 
-        bool isSaved = await tagWriter.EditAsync(track, EditedTitle, EditedArtists.Append(ArtistQuery).ToList());
+        string recordingId = EditedRecordingGuid?.ToString() ?? "";
+        var artists = EditedArtists.Append(ArtistQuery);
+        isBusy = true;
+        UpdateIsEditable();
 
-        if(isSaved && IsOpen && Track == track)
+        try
         {
-            Close();
+            bool isSaved = await tagWriter.EditAsync(track, EditedTitle, artists, recordingId);
+
+            if(isSaved && IsOpen && Track == track)
+            {
+                Close();
+            }
+        }
+        finally
+        {
+            isBusy = false;
+            UpdateIsEditable();
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(IsEditable))]
+    public async Task FetchMetadata(CancellationToken cancellationToken)
+    {
+        var track = Track;
+
+        if(track == null || !IsOpen || !IsEditable)
+        {
+            return;
+        }
+
+        isBusy = true;
+        UpdateIsEditable();
+        FetchStatus = "Fetching metadata…";
+
+        try
+        {
+            var recording = await trackLookup.FetchAsync(track.AudioPath, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+
+            if(recording == null)
+            {
+                FetchStatus = "Could not fetch metadata. Check your AcoustID setup or try again later.";
+                return;
+            }
+
+            EditedTitle = recording.Title;
+            EditedRecordingId = recording.Id.ToString();
+            ArtistQuery = "";
+            SetArtists(recording.Artists);
+            FetchStatus = "";
+        }
+        catch(OperationCanceledException) when(cancellationToken.IsCancellationRequested)
+        {
+        }
+        finally
+        {
+            isBusy = false;
+            UpdateIsEditable();
         }
     }
 
@@ -147,6 +222,11 @@ public partial class TrackEditorVm : ViewModelBase
         UpdateChanges();
     }
 
+    partial void OnEditedRecordingIdChanged(string value)
+    {
+        UpdateChanges();
+    }
+
     partial void OnArtistQueryChanged(string value)
     {
         UpdateSuggestions();
@@ -164,18 +244,36 @@ public partial class TrackEditorVm : ViewModelBase
         IsTitleChanged = Track != null && EditedTitle != Track.Metadata.Title;
         AreArtistsChanged = Track != null
             && (ArtistQuery.Trim() != "" || !EditedArtists.SequenceEqual(Track.Metadata.Artists));
+        IsRecordingIdChanged = Track != null
+            && (HasInvalidRecordingId || EditedRecordingGuid != Track.Metadata.MusicBrainzRecordingId);
     }
 
     private void UpdateIsEditable()
     {
         var state = audioPlayer.State;
-        IsEditable = Track == null
+        IsEditable = !isBusy && (Track == null
             || state.Status != PlaybackStatus.Playing
-            || state.Track?.AudioTrack.AudioPath != Track.AudioPath;
+            || state.Track?.AudioTrack.AudioPath != Track.AudioPath);
+    }
+
+    private bool CanSave()
+    {
+        return IsEditable && !HasInvalidRecordingId;
+    }
+
+    private void SetArtists(IEnumerable<string> artists)
+    {
+        EditedArtists.Clear();
+
+        foreach(string artist in artists)
+        {
+            EditedArtists.Add(artist);
+        }
     }
 
     private void Close()
     {
+        FetchMetadataCommand.Cancel();
         ArtistQuery = "";
         IsOpen = false;
     }

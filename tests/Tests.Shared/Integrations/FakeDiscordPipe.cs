@@ -53,6 +53,17 @@ public class FakeDiscordPipe : INamedPipeClient
         }
     }
 
+    public int ReadCount
+    {
+        get
+        {
+            lock(sync)
+            {
+                return readCount;
+            }
+        }
+    }
+
     private const string ReadyMessage = """
         {
             "cmd": "DISPATCH",
@@ -76,7 +87,10 @@ public class FakeDiscordPipe : INamedPipeClient
     private bool isConnected;
     private bool receivedActivity;
     private int refusedConnections;
+    private int readCount;
     private DiscordActivity? activity;
+    private string? heldActivityDetails;
+    private PipeFrame? heldActivityReply;
 
     public void Start()
     {
@@ -118,6 +132,24 @@ public class FakeDiscordPipe : INamedPipeClient
         }
     }
 
+    public void HoldActivityReply(string details)
+    {
+        lock(sync)
+        {
+            heldActivityDetails = details;
+        }
+    }
+
+    public void ReleaseActivityReply()
+    {
+        lock(sync)
+        {
+            var reply = heldActivityReply ?? throw new InvalidOperationException("No activity reply is held");
+            heldActivityReply = null;
+            incoming.Enqueue(reply);
+        }
+    }
+
     public void WaitUntil(Func<bool> condition)
     {
         if(!SpinWait.SpinUntil(condition, WaitTimeout))
@@ -145,6 +177,7 @@ public class FakeDiscordPipe : INamedPipeClient
     {
         lock(sync)
         {
+            readCount++;
             return incoming.TryDequeue(out frame);
         }
     }
@@ -191,7 +224,11 @@ public class FakeDiscordPipe : INamedPipeClient
         return new DiscordActivity()
         {
             Details = node["details"]?.GetValue<string>(),
-            State = node["state"]?.GetValue<string>()
+            State = node["state"]?.GetValue<string>(),
+            LargeImage = node["assets"]?["large_image"]?.GetValue<string>(),
+            CreatedAtUnixMilliseconds = node["created_at"]?.GetValue<long>(),
+            StartUnixMilliseconds = node["timestamps"]?["start"]?.GetValue<long>(),
+            EndUnixMilliseconds = node["timestamps"]?["end"]?.GetValue<long>()
         };
     }
 
@@ -223,7 +260,16 @@ public class FakeDiscordPipe : INamedPipeClient
             ["nonce"] = payload["nonce"]?.DeepClone(),
             ["data"] = activityNode?.DeepClone()
         };
-        incoming.Enqueue(CreateFrame(response.ToJsonString()));
+        var reply = CreateFrame(response.ToJsonString());
+
+        if(heldActivityDetails != null && activity?.Details == heldActivityDetails)
+        {
+            heldActivityDetails = null;
+            heldActivityReply = reply;
+            return;
+        }
+
+        incoming.Enqueue(reply);
     }
 
     private void Disconnect()
@@ -231,6 +277,7 @@ public class FakeDiscordPipe : INamedPipeClient
         isConnected = false;
         receivedActivity = false;
         activity = null;
+        heldActivityReply = null;
         incoming.Clear();
     }
 }

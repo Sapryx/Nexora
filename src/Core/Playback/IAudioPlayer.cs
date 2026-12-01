@@ -11,6 +11,7 @@ public interface IAudioPlayer
 
     public event Action<PlaybackState>? StateChanged;
     public event Action<float>? PlaybackPositionChanged;
+    public event Action<PlaybackState, float>? PlaybackPositionSet;
     public event Action<float>? VolumeChanged;
     public event Action<bool>? MuteChanged;
 

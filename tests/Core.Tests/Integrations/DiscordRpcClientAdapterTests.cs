@@ -59,17 +59,46 @@ public sealed class DiscordRpcClientAdapterTests : IDisposable
         Assert.Equal("4000 Bad activity", await error.Task.WaitAsync(EventTimeout));
     }
 
-    [Fact]
-    public void SetPresence_DiscordRunning_ShowsPresence()
+    [Theory]
+    [InlineData(null)]
+    [InlineData("https://coverartarchive.org/release/db6677f4-814b-48ed-a50a-15f73ee02167/front-1200")]
+    public void SetPresence_DiscordRunning_ShowsPresence(string? coverArtUrl)
     {
         pipe.Start();
         adapter.Initialize();
 
-        adapter.SetPresence(new RichPresence() { Details = "Psycho", State = "Muse" });
+        adapter.SetPresence(DiscordRichPresenceService.CreatePresence("Psycho", "Muse", coverArtUrl));
 
         pipe.WaitUntil(() => pipe.Activity != null);
         Assert.Equal("Psycho", pipe.Activity?.Details);
         Assert.Equal("Muse", pipe.Activity?.State);
+        Assert.Equal(coverArtUrl, pipe.Activity?.LargeImage);
+    }
+
+    [Fact]
+    public void SetPresence_ReplyPending_SendsOnlyLatestTrackAndSeekAfterReply()
+    {
+        const string cover = "https://coverartarchive.org/release/db6677f4-814b-48ed-a50a-15f73ee02167/front-1200";
+        pipe.Start();
+        pipe.HoldActivityReply("Psycho");
+        adapter.Initialize();
+        adapter.SetPresence(DiscordRichPresenceService.CreatePresence("Psycho", "Muse", cover));
+        pipe.WaitUntil(() => pipe.Activity?.LargeImage == cover);
+        long firstPublished = Assert.IsType<long>(pipe.Activity?.CreatedAtUnixMilliseconds);
+
+        adapter.SetPresence(DiscordRichPresenceService.CreatePresence("Uprising", "Muse"));
+        var latest = DiscordRichPresenceService.CreatePresence("Uprising", "Muse");
+        latest.Timestamps = new Timestamps(DateTime.UnixEpoch.AddSeconds(5), DateTime.UnixEpoch.AddMinutes(3));
+        adapter.SetPresence(latest);
+        int reads = pipe.ReadCount;
+        pipe.WaitUntil(() => pipe.ReadCount >= reads + 2);
+        Assert.Equal("Psycho", pipe.Activity?.Details);
+
+        pipe.ReleaseActivityReply();
+
+        Assert.True(SpinWait.SpinUntil(() => pipe.Activity?.Details == "Uprising", TimeSpan.FromMilliseconds(500)));
+        Assert.True(pipe.Activity?.CreatedAtUnixMilliseconds > firstPublished);
+        Assert.Equal(5000, pipe.Activity?.StartUnixMilliseconds);
     }
 
     [Fact]

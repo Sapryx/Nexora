@@ -12,6 +12,7 @@ using Core.Playback.Loudness;
 using Core.Storage;
 using Core.Storage.Tags;
 using Core.Tracks;
+using Core.Tracks.Identification;
 using DiscordRPC.IO;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -117,6 +118,7 @@ public sealed class TestMainWindow : IDisposable
 
         services.AddSingleton<TimeProvider>(TimeProvider);
         services.AddSingleton<INamedPipeClient>(DiscordPipe);
+        services.AddSingleton(Mock.Of<IMusicBrainzTrackLookup>());
         services.AddSingleton<ITrackCoverLoader>(CoverLoader);
         services.AddSingleton<IRenderScaleProvider>(RenderScale);
         services.AddSingleton<IThumbnailStore>(serviceProvider => new ThumbnailStore(

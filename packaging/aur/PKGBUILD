@@ -9,6 +9,7 @@ pkgver="0.2.3"
 pkgrel=1
 arch=("x86_64")
 depends=("vlc")
+optdepends=("chromaprint: identify tracks in the metadata editor")
 makedepends=("dotnet-sdk" "clang" "zlib")
 source=(
     "$pkgname-$pkgver.tar.gz::https://github.com/$_repoowner/$_reponame/archive/refs/tags/$pkgver.tar.gz"

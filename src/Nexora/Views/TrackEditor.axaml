@@ -52,6 +52,14 @@
             <Setter Property="CornerRadius" Value="1.5" />
             <Setter Property="Background" Value="{StaticResource PrimaryBrush}" />
         </Style>
+
+        <Style Selector="Button.Secondary">
+            <Setter Property="Padding" Value="20 8" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" />
+        </Style>
     </UserControl.Styles>
 
     <UserControl.Resources>
@@ -106,117 +114,151 @@
                            Text="Track info" />
 
                 <Grid ColumnDefinitions="Auto *"
-                      ColumnSpacing="24">
+                      ColumnSpacing="15">
                     <Border Grid.Column="0"
                             CornerRadius="12"
                             ClipToBounds="True"
                             VerticalAlignment="Top">
-                        <Image Source="{Binding LargeCover.Cover}"
+                        <Image x:Name="TrackCover"
+                               Source="{Binding LargeCover.Cover}"
                                RenderOptions.BitmapInterpolationMode="HighQuality"
                                Width="256"
                                Height="256"
                                Stretch="UniformToFill" />
                     </Border>
 
-                    <StackPanel Grid.Column="1"
-                                Spacing="16"
-                                IsEnabled="{Binding IsEditable}">
-                        <StackPanel Spacing="6">
-                            <Panel>
-                                <Border Classes="ChangeMarker" IsVisible="{Binding IsTitleChanged}" />
-                                <TextBlock Classes="Subtitle" Text="Title" />
-                            </Panel>
-                            <TextBox x:Name="TitleBox"
-                                     Classes="Field"
-                                     Text="{Binding EditedTitle}" />
-                        </StackPanel>
+                    <ScrollViewer Grid.Column="1"
+                                  MaxHeight="{Binding #TrackCover.Height}"
+                                  HorizontalScrollBarVisibility="Disabled"
+                                  VerticalScrollBarVisibility="Auto">
+                        <StackPanel Margin="9 0 0 0"
+                                    Spacing="16"
+                                    IsEnabled="{Binding IsEditable}">
+                            <StackPanel Spacing="6">
+                                <Panel>
+                                    <Border Classes="ChangeMarker" IsVisible="{Binding IsTitleChanged}" />
+                                    <TextBlock Classes="Subtitle" Text="Title" />
+                                </Panel>
+                                <TextBox x:Name="TitleBox"
+                                         Classes="Field"
+                                         Text="{Binding EditedTitle}" />
+                            </StackPanel>
 
-                        <StackPanel Spacing="6">
-                            <Panel>
-                                <Border Classes="ChangeMarker" IsVisible="{Binding AreArtistsChanged}" />
-                                <TextBlock Classes="Subtitle" Text="Artists" />
-                            </Panel>
-                            <Border x:Name="ArtistsBox"
-                                    MinHeight="36"
-                                    Padding="4"
-                                    CornerRadius="8"
-                                    BorderThickness="1">
-                                <WrapPanel x:Name="ArtistsPanel"
-                                           ItemSpacing="4"
-                                           LineSpacing="4">
-                                    <TextBox x:Name="ArtistInput"
-                                             Text="{Binding ArtistQuery}"
-                                             PlaceholderText="Add artist"
-                                             FontSize="13"
-                                             MinWidth="120"
-                                             MinHeight="26"
-                                             Padding="6 0"
-                                             VerticalContentAlignment="Center"
-                                             BorderThickness="0"
-                                             Background="Transparent" />
-                                </WrapPanel>
-                            </Border>
-
-                            <Popup IsOpen="{Binding HasSuggestions}"
-                                   PlacementTarget="{Binding #ArtistsBox}"
-                                   Placement="BottomEdgeAlignedLeft"
-                                   VerticalOffset="4"
-                                   Width="{Binding #ArtistsBox.Bounds.Width}">
-                                <Border Padding="4"
+                            <StackPanel Spacing="6">
+                                <Panel>
+                                    <Border Classes="ChangeMarker" IsVisible="{Binding AreArtistsChanged}" />
+                                    <TextBlock Classes="Subtitle" Text="Artists" />
+                                </Panel>
+                                <Border x:Name="ArtistsBox"
+                                        MinHeight="36"
+                                        Padding="4"
                                         CornerRadius="8"
-                                        Background="#262626"
-                                        BorderThickness="1"
-                                        BorderBrush="{StaticResource BorderBrush}">
-                                    <ListBox x:Name="SuggestionList"
-                                             ItemsSource="{Binding Suggestions}"
-                                             SelectedIndex="{Binding SelectedSuggestionIndex}"
-                                             Background="Transparent"
-                                             Tapped="OnSuggestionTapped">
-                                        <ListBox.ItemTemplate>
-                                            <DataTemplate x:DataType="viewModels:ArtistSuggestion">
-                                                <Grid ColumnDefinitions="* Auto"
-                                                      ColumnSpacing="8">
-                                                    <TextBlock Grid.Column="0"
-                                                               FontSize="13"
-                                                               VerticalAlignment="Center"
-                                                               TextTrimming="CharacterEllipsis">
-                                                        <Run Text="{Binding Match}" FontWeight="SemiBold" />
-                                                        <Run Text="{Binding Rest}" />
-                                                    </TextBlock>
-
-                                                    <TextBlock Grid.Column="1"
-                                                               Classes="Subtitle"
-                                                               FontSize="11"
-                                                               VerticalAlignment="Center"
-                                                               Text="{Binding Details}" />
-                                                </Grid>
-                                            </DataTemplate>
-                                        </ListBox.ItemTemplate>
-                                    </ListBox>
+                                        BorderThickness="1">
+                                    <WrapPanel x:Name="ArtistsPanel"
+                                               ItemSpacing="4"
+                                               LineSpacing="4">
+                                        <TextBox x:Name="ArtistInput"
+                                                 Text="{Binding ArtistQuery}"
+                                                 PlaceholderText="Add artist"
+                                                 FontSize="13"
+                                                 MinWidth="120"
+                                                 MinHeight="26"
+                                                 Padding="6 0"
+                                                 VerticalContentAlignment="Center"
+                                                 BorderThickness="0"
+                                                 Background="Transparent" />
+                                    </WrapPanel>
                                 </Border>
-                            </Popup>
+
+                                <Popup IsOpen="{Binding HasSuggestions}"
+                                       PlacementTarget="{Binding #ArtistsBox}"
+                                       Placement="BottomEdgeAlignedLeft"
+                                       VerticalOffset="4"
+                                       Width="{Binding #ArtistsBox.Bounds.Width}">
+                                    <Border Padding="4"
+                                            CornerRadius="8"
+                                            Background="#262626"
+                                            BorderThickness="1"
+                                            BorderBrush="{StaticResource BorderBrush}">
+                                        <ListBox x:Name="SuggestionList"
+                                                 ItemsSource="{Binding Suggestions}"
+                                                 SelectedIndex="{Binding SelectedSuggestionIndex}"
+                                                 Background="Transparent"
+                                                 Tapped="OnSuggestionTapped">
+                                            <ListBox.ItemTemplate>
+                                                <DataTemplate x:DataType="viewModels:ArtistSuggestion">
+                                                    <Grid ColumnDefinitions="* Auto"
+                                                          ColumnSpacing="8">
+                                                        <TextBlock Grid.Column="0"
+                                                                   FontSize="13"
+                                                                   VerticalAlignment="Center"
+                                                                   TextTrimming="CharacterEllipsis">
+                                                            <Run Text="{Binding Match}" FontWeight="SemiBold" />
+                                                            <Run Text="{Binding Rest}" />
+                                                        </TextBlock>
+
+                                                        <TextBlock Grid.Column="1"
+                                                                   Classes="Subtitle"
+                                                                   FontSize="11"
+                                                                   VerticalAlignment="Center"
+                                                                   Text="{Binding Details}" />
+                                                    </Grid>
+                                                </DataTemplate>
+                                            </ListBox.ItemTemplate>
+                                        </ListBox>
+                                    </Border>
+                                </Popup>
+                            </StackPanel>
+
+                            <StackPanel Spacing="6">
+                                <Panel>
+                                    <Border Classes="ChangeMarker" IsVisible="{Binding IsRecordingIdChanged}" />
+                                    <TextBlock Classes="Subtitle" Text="MusicBrainz Recording ID" />
+                                </Panel>
+                                <TextBox x:Name="RecordingIdBox"
+                                         Classes="Field"
+                                         AutomationProperties.Name="MusicBrainz Recording ID"
+                                         Text="{Binding EditedRecordingId}" />
+                                <TextBlock Classes="Subtitle"
+                                           IsVisible="{Binding HasInvalidRecordingId}"
+                                           Text="Enter a valid MusicBrainz Recording ID."
+                                           TextWrapping="Wrap" />
+                            </StackPanel>
                         </StackPanel>
-                    </StackPanel>
+                    </ScrollViewer>
                 </Grid>
 
-                <StackPanel Orientation="Horizontal"
-                            HorizontalAlignment="Right"
-                            Spacing="8">
-                    <Button Content="Cancel"
-                            Command="{Binding CancelCommand}"
-                            Padding="20 8"
-                            CornerRadius="8"
-                            Background="Transparent"
-                            BorderThickness="1"
-                            BorderBrush="{StaticResource BorderBrush}" />
+                <Grid ColumnDefinitions="* Auto"
+                      ColumnSpacing="16">
+                    <TextBlock Classes="Subtitle"
+                               HorizontalAlignment="Left"
+                               VerticalAlignment="Center"
+                               IsVisible="{Binding HasFetchStatus}"
+                               Text="{Binding FetchStatus}"
+                               TextWrapping="Wrap" />
 
-                    <Button Content="Save"
-                            Command="{Binding SaveCommand}"
-                            Padding="20 8"
-                            CornerRadius="8"
-                            FontWeight="SemiBold"
-                            Classes="Primary" />
-                </StackPanel>
+                    <StackPanel Grid.Column="1"
+                                Orientation="Horizontal"
+                                VerticalAlignment="Center"
+                                Spacing="8">
+                        <Button x:Name="FetchMetadataButton"
+                                Content="Fetch Metadata"
+                                Command="{Binding FetchMetadataCommand}"
+                                Classes="Secondary" />
+
+                        <Button Content="Cancel"
+                                Command="{Binding CancelCommand}"
+                                Classes="Secondary" />
+
+                        <Button x:Name="SaveButton"
+                                Content="Save"
+                                Command="{Binding SaveCommand}"
+                                Padding="20 8"
+                                CornerRadius="8"
+                                FontWeight="SemiBold"
+                                Classes="Primary" />
+                    </StackPanel>
+                </Grid>
             </StackPanel>
         </Border>
     </controls:PopupBackdrop>

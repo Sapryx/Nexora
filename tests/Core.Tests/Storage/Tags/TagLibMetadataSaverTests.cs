@@ -56,6 +56,33 @@ public class TagLibMetadataSaverTests : IDisposable
     }
 
     [Fact]
+    public void Save_RecordingIdChange_WritesAndClearsPicardUfid()
+    {
+        string path = TestWavFile.Create(directory);
+        var id = Guid.NewGuid();
+        saver.SaveLoudness(path, new TrackLoudness() { Lufs = -14 });
+        saver.Save(new MetadataChange() { AudioPath = path, Title = "Title", MusicBrainzRecordingId = id.ToString() });
+        saver.Save(new MetadataChange() { AudioPath = path, Artists = ["Artist"] });
+
+        var metadata = new TagLibMetadataLoader().Load(path);
+        Assert.Equal(id, metadata.MusicBrainzRecordingId);
+        Assert.Equal("Title", metadata.Title);
+        Assert.Equal(-14, metadata.Loudness?.Lufs);
+        Assert.False(File.Exists(TagLibMetadataSaver.GetTempPath(path)));
+
+        using(var tagFile = TagLib.File.Create(path))
+        {
+            var id3 = Assert.IsType<TagLib.Id3v2.Tag>(tagFile.GetTag(TagLib.TagTypes.Id3v2));
+            var frame = TagLib.Id3v2.UniqueFileIdentifierFrame.Get(id3, "http://musicbrainz.org", false);
+            Assert.NotNull(frame);
+            Assert.Equal(id.ToString("D"), frame.Identifier.ToString(TagLib.StringType.Latin1));
+        }
+
+        saver.Save(new MetadataChange() { AudioPath = path, MusicBrainzRecordingId = "" });
+        Assert.Null(new TagLibMetadataLoader().Load(path).MusicBrainzRecordingId);
+    }
+
+    [Fact]
     public void SaveLoudness_CorruptFile_KeepsOriginalAndLeavesNoTempFile()
     {
         string path = Path.Combine(directory, "broken.mp3");

@@ -3,6 +3,7 @@ using Core.Playback;
 using Core.Playlists;
 using Core.Storage.Tags;
 using Core.Tracks;
+using Core.Tracks.Identification;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using Nexora.Media;
@@ -20,6 +21,7 @@ public class TrackEditorVmTests
     private readonly Mock<IMetadataSaver> metadataSaverMock = new Mock<IMetadataSaver>();
     private readonly Mock<IAudioPlayer> audioPlayerMock = AudioPlayerMock.Create();
     private readonly Mock<ICoverCache> coverCacheMock = new Mock<ICoverCache>();
+    private readonly Mock<IMusicBrainzTrackLookup> trackLookup = new Mock<IMusicBrainzTrackLookup>();
     private readonly TrackTagWriter tagWriter;
     private readonly List<IAudioTrack> libraryTracks = [];
     private readonly MusicLibrary musicLibrary;
@@ -42,7 +44,8 @@ public class TrackEditorVmTests
             tagWriter,
             audioPlayerMock.Object,
             coverCacheMock.Object,
-            uiDispatcherMock.Object
+            uiDispatcherMock.Object,
+            trackLookup.Object
         );
     }
 
@@ -80,6 +83,46 @@ public class TrackEditorVmTests
         Assert.False(vm.IsOpen);
         Assert.Equal("Uprising", track.Metadata.Title);
         Assert.Equal("Muse, Queen", track.Metadata.JoinedArtists);
+    }
+
+    [Fact]
+    public async Task Save_InvalidRecordingId_DoesNotWriteTags()
+    {
+        vm.Open(CreateTrack("Psycho", "Muse"), null);
+        vm.EditedRecordingId = "not a recording ID";
+
+        Assert.False(vm.SaveCommand.CanExecute(null));
+        await vm.Save();
+
+        Assert.True(vm.IsOpen);
+        metadataSaverMock.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task FetchMetadata_ClosedAndReopened_DiscardsPendingResult()
+    {
+        var track = CreateTrack("Psycho", "Muse");
+        var response = new TaskCompletionSource<MusicBrainzRecording?>();
+        trackLookup.Setup(it => it.FetchAsync(track.AudioPath, It.IsAny<CancellationToken>())).Returns(response.Task);
+        vm.Open(track, null);
+        var fetch = vm.FetchMetadataCommand.ExecuteAsync(null);
+        Assert.False(vm.SaveCommand.CanExecute(null));
+
+        vm.Cancel();
+        vm.Open(track, null);
+        response.SetResult(new MusicBrainzRecording()
+        {
+            Id = Guid.NewGuid(),
+            Title = "Fetched",
+            Artists = ["Other Artist"]
+        });
+        await fetch;
+
+        Assert.Equal("Psycho", vm.EditedTitle);
+        Assert.Equal("", vm.EditedRecordingId);
+        Assert.Equal(["Muse"], vm.EditedArtists);
+        Assert.True(vm.SaveCommand.CanExecute(null));
+        metadataSaverMock.VerifyNoOtherCalls();
     }
 
     [Fact]

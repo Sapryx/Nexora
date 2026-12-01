@@ -149,6 +149,7 @@ public class AudioPlayerTests
 
         Assert.Equal(2, mediaEngine.OpenCount);
         Assert.Equal(50000, mediaEngine.OpenedStartTimeMs);
+        Assert.Equal(0.5f, player.PlaybackPosition);
         Assert.False(mediaEngine.IsPaused);
         Assert.Equal(PlaybackStatus.Playing, player.State.Status);
     }
